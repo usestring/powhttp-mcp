@@ -13,4 +13,28 @@ jobs:
   release-please:
     runs-on: ubuntu-latest
     steps:
-      - uses: googleapis/release-please-action@v4
+      - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
+        with:
+          skip-github-pull-request: true
+
+  # Opens and updates the release pull request as a GitHub App: GITHUB_TOKEN may not create pull
+  # requests here, and an app's pull request starts the usual checks. It is a job of its own so a
+  # failure cannot hold back a release. The app trusts this workflow file on main through OIDC, so
+  # there is no private key to store.
+  release-pr:
+    needs: release-please
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app-token
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+      - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          skip-github-release: true
