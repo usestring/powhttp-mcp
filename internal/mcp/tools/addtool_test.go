@@ -9,12 +9,22 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestCheckOutputSchema_panicsOnNilSlice(t *testing.T) {
+func TestCheckOutputSchema_panicsOnNilMap(t *testing.T) {
 	type BadOutput struct {
-		Items []string `json:"items"` // no omitzero → nil → null → schema expects array
+		Labels map[string]string `json:"labels"` // no omitzero → nil → null → schema expects object
 	}
 	assert.Panics(t, func() {
 		CheckOutputSchema[BadOutput]("test_bad_tool")
+	})
+}
+
+// The SDK's inferred schema lets every array accept null, so a nil slice passes.
+func TestCheckOutputSchema_okWithNilSlice(t *testing.T) {
+	type Output struct {
+		Items []string `json:"items"`
+	}
+	assert.NotPanics(t, func() {
+		CheckOutputSchema[Output]("test_nil_slice_tool")
 	})
 }
 
@@ -93,9 +103,9 @@ func TestCheckOutputSchema_panicsOnNestedRawMessage(t *testing.T) {
 	})
 }
 
-func TestCheckOutputSchema_nilSlicePanicShowsFieldPath(t *testing.T) {
+func TestCheckOutputSchema_nilMapPanicShowsFieldPath(t *testing.T) {
 	type Inner struct {
-		Tags []string `json:"tags"` // nil slice, no omitzero
+		Tags map[string]string `json:"tags"` // nil map, no omitzero
 	}
 	type BadOutput struct {
 		Task Inner `json:"task"`
@@ -104,12 +114,12 @@ func TestCheckOutputSchema_nilSlicePanicShowsFieldPath(t *testing.T) {
 		CheckOutputSchema[BadOutput]("test_field_path")
 	})
 	assert.Contains(t, msg, "Task.Tags")
-	assert.Contains(t, msg, "[]string")
+	assert.Contains(t, msg, "map[string]string")
 }
 
-func TestCheckOutputSchema_nestedNilSlicePanicShowsFullPath(t *testing.T) {
+func TestCheckOutputSchema_nestedNilMapPanicShowsFullPath(t *testing.T) {
 	type Level2 struct {
-		IDs []int `json:"ids"` // nil slice, no omitzero
+		IDs map[string]int `json:"ids"` // nil map, no omitzero
 	}
 	type Level1 struct {
 		Child Level2 `json:"child"`
@@ -121,7 +131,7 @@ func TestCheckOutputSchema_nestedNilSlicePanicShowsFullPath(t *testing.T) {
 		CheckOutputSchema[BadOutput]("test_deep_path")
 	})
 	assert.Contains(t, msg, "Parent.Child.IDs")
-	assert.Contains(t, msg, "[]int")
+	assert.Contains(t, msg, "map[string]int")
 }
 
 // recoverPanicString calls f and returns the panic value as a string.
@@ -136,10 +146,10 @@ func recoverPanicString(f func()) (msg string) {
 	return ""
 }
 
-func TestCheckOutputSchema_panicsOnNilSliceInSliceElement(t *testing.T) {
+func TestCheckOutputSchema_panicsOnNilMapInSliceElement(t *testing.T) {
 	type Stat struct {
-		Path     string `json:"path"`
-		Examples []any  `json:"examples"` // nil → null at runtime
+		Path     string         `json:"path"`
+		Examples map[string]any `json:"examples"` // nil → null at runtime
 	}
 	type Output struct {
 		Stats []Stat `json:"stats,omitempty"`
