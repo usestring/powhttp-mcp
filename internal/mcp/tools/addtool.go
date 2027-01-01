@@ -11,7 +11,7 @@ import (
 )
 
 // AddTool registers a tool with the server and validates that the output type's
-// zero value passes the SDK's inferred JSON schema. This catches nil-slice bugs
+// zero value passes the SDK's inferred JSON schema. This catches nil-map bugs
 // at startup rather than at runtime.
 //
 // Panics if the zero value of Out fails schema validation.
@@ -23,11 +23,12 @@ func AddTool[In, Out any](srv *sdkmcp.Server, t *sdkmcp.Tool, h sdkmcp.ToolHandl
 
 // CheckOutputSchema validates that the zero value of T passes the JSON schema
 // the MCP SDK would infer from it. Call this at init/registration time to catch
-// nil-slice-as-null issues before they surface at runtime.
+// nil-map-as-null issues before they surface at runtime.
 //
-// Go's json.Marshal serializes nil slices as null, but the SDK infers
-// "type": "array" from the Go type, so null fails schema validation. Adding
-// omitzero to slice fields or initializing them to empty slices fixes this.
+// Go's json.Marshal serializes nil maps as null, but the SDK infers
+// "type": "object" from the Go type, so null fails schema validation. Adding
+// omitzero to map fields or initializing them to empty maps fixes this. Nil
+// slices pass: the inferred schema lets every array accept null.
 //
 // Also detects json.RawMessage fields, which serialize as transparent JSON but
 // are inferred as []byte (array of integers) by the schema generator.
@@ -196,9 +197,10 @@ type nilDefaultField struct {
 }
 
 // findNilDefaultFields walks a struct type and returns fields whose zero value
-// serializes as null (nil slices, nil maps, nil pointers to structs) and that
-// lack omitzero/omitempty tags. These fields will fail schema validation because
-// the schema expects a concrete type (array/object) but gets null.
+// serializes as null (nil maps, nil pointers to structs) and that lack
+// omitzero/omitempty tags. These fields will fail schema validation because the
+// schema expects an object but gets null. Slices are skipped: the inferred
+// schema lets every array accept null.
 func findNilDefaultFields(t reflect.Type, path []string, visited map[reflect.Type]bool) []nilDefaultField {
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
@@ -230,9 +232,9 @@ func findNilDefaultFields(t reflect.Type, path []string, visited map[reflect.Typ
 		ft := f.Type
 
 		switch {
-		case ft.Kind() == reflect.Slice || ft.Kind() == reflect.Map:
-			// nil slice/map → null; schema expects array/object.
-			// omitzero omits when the value is the zero value (nil for slices/maps).
+		case ft.Kind() == reflect.Map:
+			// nil map → null; schema expects object.
+			// omitzero omits when the value is the zero value (nil for maps).
 			if !omits {
 				found = append(found, nilDefaultField{
 					path:   strings.Join(fieldPath, "."),

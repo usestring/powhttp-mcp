@@ -7,9 +7,9 @@ import (
 )
 
 // AddTool registers a tool with the server, validating that the output type's
-// zero value passes the SDK's JSON schema check. This catches nil-slice-as-null
-// bugs at startup: Go's json.Marshal serializes nil slices as null, but the SDK
-// infers "type": "array" from the Go type, so null fails validation at runtime.
+// zero value passes the SDK's JSON schema check. This catches nil-map-as-null
+// bugs at startup: Go's json.Marshal serializes nil maps as null, but the SDK
+// infers "type": "object" from the Go type, so null fails validation at runtime.
 //
 // If the zero value of Out fails schema validation, AddTool panics with an
 // actionable message telling the caller which field to fix.
